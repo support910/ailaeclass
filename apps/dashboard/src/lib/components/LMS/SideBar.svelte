@@ -104,6 +104,11 @@
       link: '/lms/payment'
     },
     {
+      name: '通告 / Announcements',
+      icon: Chat,
+      link: '/lms/announcements'
+    },
+    {
       name: '常見問題 / FAQ',
       icon: HelpIcon,
       link: '/lms/faq'

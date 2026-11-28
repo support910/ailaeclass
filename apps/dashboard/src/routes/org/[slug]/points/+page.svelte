@@ -128,6 +128,61 @@
     }
   }
 
+  // 沖銷（唔刪原紀錄，寫一筆反向 entry，保留審計軌跡）
+  async function reverseRow(row: LedgerRow) {
+    const orgId = $currentOrg?.id;
+    if (!orgId) return;
+    if (!confirm(`確定沖銷 ${row.delta > 0 ? '+' : ''}${row.delta} 分（${kindLabels[row.kind] || row.kind}）？`)) return;
+    errorMessage = '';
+    message = '';
+    try {
+      const token = await getAccessToken();
+      const res = await fetch('/api/points', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          orgId,
+          userId: row.user_id,
+          kind: 'manual',
+          delta: -Number(row.delta),
+          note: `沖銷 #${row.id}${row.note ? `（${row.note}）` : ''}`
+        })
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) throw new Error(json.message || '沖銷失敗');
+      message = '已沖銷';
+      await loadPoints();
+    } catch (e) {
+      errorMessage = e instanceof Error ? e.message : '沖銷失敗';
+    }
+  }
+
+  function exportCsv() {
+    const header = isStudentView ? ['時間', '類型', '分數', '備註'] : ['學員', '時間', '類型', '分數', '備註'];
+    const lines = [header.join(',')];
+    for (const row of rows) {
+      const cells = isStudentView
+        ? [formatDate(row.created_at), kindLabels[row.kind] || row.kind, row.delta, row.note || '']
+        : [
+            row.profile?.fullname || row.profile?.email || row.user_id.slice(0, 8),
+            formatDate(row.created_at),
+            kindLabels[row.kind] || row.kind,
+            row.delta,
+            row.note || ''
+          ];
+      lines.push(cells.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(','));
+    }
+    const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'points-ledger.csv';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  }
+
   let loadedOrgId = '';
   $: if ($currentOrg?.id && $currentOrg.id !== loadedOrgId) {
     loadedOrgId = $currentOrg.id;
@@ -235,6 +290,40 @@
   {#if message}<p class="mb-2 text-sm text-green-700 dark:text-green-400">{message}</p>{/if}
   {#if errorMessage}<p class="mb-2 text-sm text-red-700 dark:text-red-400">{errorMessage}</p>{/if}
 
+  {#if !isStudentView}
+    <div class="mb-4 rounded-lg border border-gray-200 dark:border-neutral-700">
+      <p class="border-b border-gray-100 px-4 py-3 text-sm font-medium dark:border-neutral-700 dark:text-white">學員積分結餘</p>
+      <div class="max-h-64 overflow-y-auto">
+        <table class="min-w-full text-sm">
+          <thead class="bg-gray-100 dark:bg-neutral-800">
+            <tr>
+              <th class="px-3 py-2 text-left dark:text-white">學員</th>
+              <th class="px-3 py-2 text-right dark:text-white">結餘</th>
+              <th class="px-3 py-2 text-right dark:text-white">約值 HK$</th>
+            </tr>
+          </thead>
+          <tbody>
+            {#each members as member}
+              <tr class="border-t border-gray-100 dark:border-neutral-700">
+                <td class="px-3 py-2 dark:text-white">{member.fullname || member.email || member.profile_id}</td>
+                <td class="px-3 py-2 text-right dark:text-white">{balances[member.profile_id] ?? 0}</td>
+                <td class="px-3 py-2 text-right text-gray-600 dark:text-gray-300">
+                  {((balances[member.profile_id] ?? 0) / 10).toFixed(2)}
+                </td>
+              </tr>
+            {/each}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  {/if}
+
+  <div class="mb-2 flex justify-end">
+    <button class="rounded-md border border-gray-300 px-3 py-1.5 text-xs dark:border-neutral-600 dark:text-white" on:click={exportCsv}>
+      匯出 CSV
+    </button>
+  </div>
+
   <div class="overflow-x-auto rounded-lg border border-gray-200 dark:border-neutral-700">
     <table class="min-w-full text-sm">
       <thead class="bg-gray-100 dark:bg-neutral-800">
@@ -244,6 +333,7 @@
           <th class="px-3 py-2 text-left dark:text-white">類型</th>
           <th class="px-3 py-2 text-right dark:text-white">分數</th>
           <th class="px-3 py-2 text-left dark:text-white">備註</th>
+          {#if canRegister}<th class="px-3 py-2 text-left dark:text-white">操作</th>{/if}
         </tr>
       </thead>
       <tbody>
@@ -265,6 +355,16 @@
                 {row.delta > 0 ? '+' : ''}{row.delta}
               </td>
               <td class="px-3 py-2 text-gray-600 dark:text-gray-300">{row.note}</td>
+              {#if canRegister}
+                <td class="px-3 py-2">
+                  <button
+                    class="rounded border border-red-300 px-2 py-0.5 text-xs text-red-600"
+                    on:click={() => reverseRow(row)}
+                  >
+                    沖銷
+                  </button>
+                </td>
+              {/if}
             </tr>
           {/each}
         {/if}

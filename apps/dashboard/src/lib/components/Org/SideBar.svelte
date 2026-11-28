@@ -203,6 +203,20 @@
       show: true
     },
     {
+      path: '/announcements',
+      group: 'operations',
+      label: '通告 / Announcements',
+      isActive: $page.url.pathname.includes(`${$currentOrgPath}/announcements`),
+      show: true
+    },
+    {
+      path: '/reports',
+      group: 'operations',
+      label: '成績報告 / Reports',
+      isActive: $page.url.pathname.includes(`${$currentOrgPath}/reports`),
+      show: true
+    },
+    {
       path: '/data-access',
       group: 'operations',
       label: '地區資料 / Data access',
