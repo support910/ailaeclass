@@ -125,24 +125,70 @@
     }
   }
 
+  // CSV 在前端由已載入的報告數據生成（避免再多一次 API 往返）
+  function csvCell(value: unknown) {
+    const text = value === null || value === undefined ? '' : String(value);
+    return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+  }
+
+  function buildCsv(d: Detail) {
+    const rows: string[] = [];
+    const push = (cells: unknown[]) => rows.push(cells.map(csvCell).join(','));
+    const tag = d.exercise.assessment_type === 'exercise' ? '練習' : '考試';
+
+    push(['成績報告', d.exercise.title]);
+    push(['類型', tag]);
+    push(['課程', d.exercise.course_title || '']);
+    push(['題目數', d.summary.question_count]);
+    push(['提交次數', d.summary.submissions]);
+    push(['學生人數', d.summary.students]);
+    push(['平均分', d.summary.avg_total ?? '']);
+    push(['中位數', d.summary.median_total ?? '']);
+    push(['最高分', d.summary.max_total ?? '']);
+    push(['最低分', d.summary.min_total ?? '']);
+    push(['及格率 %', d.summary.pass_rate ?? '']);
+    push([]);
+    push(['逐學生']);
+    push(['學生', '電郵', '提交次數', '最高分', '最後一次', '最後提交時間']);
+    for (const s of d.students) {
+      push([s.name, s.email || '', s.attempts, s.best_total ?? '', s.last_total ?? '', s.last_submitted_at || '']);
+    }
+    push([]);
+    push(['逐題正確率']);
+    push(['題號', '題目', '作答次數', '答對次數', '正確率 %']);
+    d.questions.forEach((q, i) => {
+      push([q.order ?? i + 1, q.title || q.name || '', q.attempts, q.correct, q.accuracy ?? '']);
+    });
+    return rows.join('\r\n');
+  }
+
+  function saveBlob(text: string, title: string) {
+    const blob = new Blob(['\uFEFF' + text], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${(title || 'report').replace(/[\\/:*?"<>|]+/g, '_')}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  }
+
   async function downloadCsv(id: string, title: string) {
     const orgId = $currentOrg?.id;
     if (!orgId) return;
     try {
-      const token = await getAccessToken();
-      const res = await fetch(`/api/reports/${id}/csv?orgId=${orgId}`, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
-      if (!res.ok) throw new Error('匯出失敗');
-      const blob = await res.blob();
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `${title || 'report'}.csv`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      URL.revokeObjectURL(url);
+      let d = detail && detail.exercise.id === id ? detail : null;
+      if (!d) {
+        const token = await getAccessToken();
+        const res = await fetch(`/api/reports/${id}?orgId=${orgId}`, {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        const json = await res.json();
+        if (!res.ok || !json.success) throw new Error(json.message || '匯出失敗');
+        d = json as Detail;
+      }
+      saveBlob(buildCsv(d), title);
     } catch (e) {
       errorMessage = e instanceof Error ? e.message : '匯出失敗';
     }
