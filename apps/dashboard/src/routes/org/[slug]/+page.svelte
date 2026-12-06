@@ -172,19 +172,6 @@
                 >
                   {course.title}
                 </p>
-                <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                  {course.enrollments}
-                  {$t(course.enrollments === 1 ? 'dashboard.student' : 'dashboard.students')}
-                </p>
-              </div>
-              <div class="w-24 shrink-0 text-right">
-                <Progress value={course.completion} />
-                <div
-                  class="mt-1.5 text-xs font-medium text-gray-600 dark:text-gray-300"
-                  style="font-variant-numeric: tabular-nums;"
-                >
-                  {course.completion}% {$t('dashboard.completion')}
-                </div>
               </div>
             </a>
           {:else}

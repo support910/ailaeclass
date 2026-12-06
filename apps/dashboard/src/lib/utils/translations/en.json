@@ -821,7 +821,7 @@
     "no_courses_description": "Courses created within this organization",
     "total_students": "Total students",
     "total_students_description": "Based on student enrollments",
-    "top_courses": "Top Courses",
+    "top_courses": "Enrolled Courses",
     "students": "students",
     "student": "student",
     "completion": "completion",
