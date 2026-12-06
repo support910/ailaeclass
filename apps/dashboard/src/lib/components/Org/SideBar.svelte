@@ -21,6 +21,9 @@
   import { t } from '$lib/utils/functions/translations';
   import { isOrgAdmin } from '$lib/utils/store/org';
   import { profile } from '$lib/utils/store/user';
+
+  const ROLE_LABEL: Record<number, string> = { 1: 'Admin', 2: 'Teacher', 3: 'Student' };
+  $: roleLabel = ROLE_LABEL[Number($currentOrg.role_id)] || '';
   import { profileMenu, sideBar } from './store';
   import { isSingleOrgMode } from '$lib/utils/config/singleOrg';
   import TextChip from '$lib/components/Chip/Text.svelte';
@@ -290,9 +293,14 @@
           <div class="px-4 py-3 border border-l-0 border-r-0 border-t-0 border-gray-200 dark:border-neutral-600">
             <div class="flex items-center gap-2">
               <img src="/logo-512.png" alt={$currentOrg.name || 'Organization'} class="w-7 h-7 rounded-md object-contain" />
-              <p class="dark:text-white text-sm font-medium whitespace-nowrap truncate">
-                {$currentOrg.name || 'Organization'}
-              </p>
+              <div class="min-w-0">
+                <p class="dark:text-white text-sm font-medium whitespace-nowrap truncate">
+                  {$profile.fullname || $profile.username || $currentOrg.name || 'Organization'}
+                </p>
+                <p class="text-[11px] leading-tight text-gray-500 dark:text-neutral-400 whitespace-nowrap truncate">
+                  {roleLabel}{roleLabel ? ' · ' : ''}{$currentOrg.name || 'Organization'}
+                </p>
+              </div>
             </div>
           </div>
         {:else}

@@ -1,4 +1,7 @@
-import { getServerSupabase } from '$lib/utils/functions/supabase.server';
+import {
+  getServerSupabase,
+  getUserIdFromRequest
+} from '$lib/utils/functions/supabase.server';
 import type { OrganisationAnalytics } from '$lib/utils/types/analytics';
 import { json } from '@sveltejs/kit';
 
@@ -17,7 +20,8 @@ export async function POST({ setHeaders, request }) {
   });
 
   try {
-    const analytics = await getOrganisationAnalytics(orgId);
+    const userId = await getUserIdFromRequest(request);
+    const analytics = await getOrganisationAnalytics(orgId, userId);
 
     return json(analytics, { status: 200 });
   } catch (error) {
@@ -36,7 +40,35 @@ function getEmptyOrganisationAnalytics(): OrganisationAnalytics {
   };
 }
 
-async function getOrganisationAnalytics(orgId: string): Promise<OrganisationAnalytics> {
+/**
+ * Recent enrollments must only list students of the same school as the viewer.
+ * Schools live in profile.school (added 2026-12 by migration). If the column is
+ * absent or the viewer has no school set, the list stays unfiltered (graceful).
+ */
+async function filterSameSchool(
+  supabase: any,
+  userId: string | null,
+  rows: any[]
+): Promise<any[]> {
+  if (!userId || rows.length === 0) return rows;
+  const { data: me, error } = await supabase
+    .from('profile')
+    .select('school')
+    .eq('id', userId)
+    .maybeSingle();
+  if (error || !me?.school) return rows;
+  const ids = Array.from(new Set(rows.map((r) => r.profile_id)));
+  const { data: peers } = await supabase.from('profile').select('id,school').in('id', ids);
+  const allowed = new Set(
+    (peers || []).filter((p: any) => (p.school || '') === me.school).map((p: any) => p.id)
+  );
+  return rows.filter((r) => allowed.has(r.profile_id));
+}
+
+async function getOrganisationAnalytics(
+  orgId: string,
+  userId: string | null
+): Promise<OrganisationAnalytics> {
   const supabase = getServerSupabase();
   const analytics = getEmptyOrganisationAnalytics();
   // Run all queries in parallel
@@ -80,7 +112,9 @@ async function getOrganisationAnalytics(orgId: string): Promise<OrganisationAnal
     completion: course.completion_percentage
   }));
 
-  analytics.enrollments = enrollmentsResult.data.map((enrollment) => ({
+  analytics.enrollments = (
+    await filterSameSchool(supabase, userId, enrollmentsResult.data || [])
+  ).map((enrollment) => ({
     id: enrollment.profile_id,
     avatarUrl: enrollment.avatar_url,
     name: enrollment.fullname,
