@@ -828,6 +828,7 @@
     "create_first_course": "Create Your First Course",
     "create_first_course_description": "Start creating courses to track course progress",
     "recent_enrollments": "Recent Enrollments",
+    "no_recent_enrollments": "No recent enrollments from your school yet",
     "publish_first_course": "Publish Your First Course",
     "publish_first_course_description": "To track enrollments, publish a course and invite students",
     "publish_course": "Publish Course"

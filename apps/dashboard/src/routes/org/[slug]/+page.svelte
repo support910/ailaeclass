@@ -247,24 +247,30 @@
               </p>
             </a>
           {:else}
-            <div class="flex flex-col h-full items-center justify-center p-3">
-              <div class="bg-primary-200 w-fit rounded-full p-4 text-black">
-                <UserProfile size={24} />
+            {#if dashAnalytics.topCourses.length > 0}
+              <div class="flex h-full items-center justify-center p-6 text-center text-sm text-gray-500 dark:text-gray-400">
+                {$t('dashboard.no_recent_enrollments')}
               </div>
-              <div class="my-4 text-center">
-                <p class=" text-xl font-semibold">
-                  {$t('dashboard.publish_first_course')}
-                </p>
-                <p class="text-sm text-gray-500 dark:text-gray-300">
-                  {$t('dashboard.publish_first_course_description')}
-                </p>
+            {:else}
+              <div class="flex flex-col h-full items-center justify-center p-3">
+                <div class="bg-primary-200 w-fit rounded-full p-4 text-black">
+                  <UserProfile size={24} />
+                </div>
+                <div class="my-4 text-center">
+                  <p class=" text-xl font-semibold">
+                    {$t('dashboard.publish_first_course')}
+                  </p>
+                  <p class="text-sm text-gray-500 dark:text-gray-300">
+                    {$t('dashboard.publish_first_course_description')}
+                  </p>
+                </div>
+                <PrimaryButton
+                  variant={VARIANTS.OUTLINED}
+                  onClick={() => goto(`${$currentOrgPath}/courses`)}
+                  label={$t('dashboard.publish_course')}
+                />
               </div>
-              <PrimaryButton
-                variant={VARIANTS.OUTLINED}
-                onClick={() => goto(`${$currentOrgPath}/courses`)}
-                label={$t('dashboard.publish_course')}
-              />
-            </div>
+            {/if}
           {/each}
         {/if}
       </div>

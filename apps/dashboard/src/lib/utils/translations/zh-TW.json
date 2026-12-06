@@ -828,6 +828,7 @@
     "create_first_course": "創建您的第一門課程",
     "create_first_course_description": "開始創建課程以跟蹤課程進度",
     "recent_enrollments": "最近註冊",
+    "no_recent_enrollments": "本校暫時沒有新的報名",
     "publish_first_course": "發佈您的第一門課程",
     "publish_first_course_description": "要跟蹤註冊情況，請發佈課程並邀請學生",
     "publish_course": "發佈課程"
