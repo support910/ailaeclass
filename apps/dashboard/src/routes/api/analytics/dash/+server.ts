@@ -41,87 +41,110 @@ function getEmptyOrganisationAnalytics(): OrganisationAnalytics {
 }
 
 /**
- * Recent enrollments must only list students of the same school as the viewer.
- * Schools live in profile.school (added 2026-12 by migration). If the column is
- * absent or the viewer has no school set, the list stays unfiltered (graceful).
+ * School-scoped dashboard (2026-12):
+ *   - "Total students" counts the viewer's own school (profile.school), not every
+ *     member of the shared org (all schools share one org row).
+ *   - Students only see the courses they are actually enrolled in (groupmember),
+ *     so a card never links to a course that answers 403.
+ *   - The right-hand list shows the latest registrations of the same school —
+ *     school cohorts are created in batches, not through course enrolment.
+ * If profile.school is missing (older DB) everything falls back to org-wide data.
  */
-async function filterSameSchool(
-  supabase: any,
-  userId: string | null,
-  rows: any[]
-): Promise<any[]> {
-  if (!userId || rows.length === 0) return rows;
-  const { data: me, error } = await supabase
-    .from('profile')
-    .select('school')
-    .eq('id', userId)
-    .maybeSingle();
-  if (error || !me?.school) return rows;
-  const ids = Array.from(new Set(rows.map((r) => r.profile_id)));
-  const { data: peers } = await supabase.from('profile').select('id,school').in('id', ids);
-  const allowed = new Set(
-    (peers || []).filter((p: any) => (p.school || '') === me.school).map((p: any) => p.id)
-  );
-  return rows.filter((r) => allowed.has(r.profile_id));
-}
-
 async function getOrganisationAnalytics(
   orgId: string,
   userId: string | null
 ): Promise<OrganisationAnalytics> {
   const supabase = getServerSupabase();
   const analytics = getEmptyOrganisationAnalytics();
-  // Run all queries in parallel
-  const [statsResult, topCoursesResult, enrollmentsResult] = await Promise.all([
-    supabase.from('dash_org_stats').select('*').eq('org_id', orgId),
 
-    supabase
-      .rpc('get_dash_org_top_courses', {
-        org_id_arg: orgId
-      })
-      .order('completion_percentage', { ascending: false }),
+  let school: string | null = null;
+  let roleId: number | null = null;
+  let groupIds: string[] = [];
 
-    supabase.rpc('get_dash_org_recent_enrollments', {
-      org_id_arg: orgId
-    })
-  ]);
+  if (userId) {
+    const { data: me } = await supabase
+      .from('profile')
+      .select('school')
+      .eq('id', userId)
+      .maybeSingle();
+    school = (me as any)?.school || null;
 
-  // Check for errors
-  if (statsResult.error) {
-    console.error(statsResult.error);
-    throw new Error('Failed to fetch organisation analytics');
+    const { data: mem } = await supabase
+      .from('organizationmember')
+      .select('role_id')
+      .eq('organization_id', orgId)
+      .eq('profile_id', userId)
+      .maybeSingle();
+    roleId = (mem as any)?.role_id ?? null;
+
+    const { data: gm } = await supabase
+      .from('groupmember')
+      .select('group_id')
+      .eq('profile_id', userId);
+    groupIds = (((gm as any[]) || []).map((g) => g.group_id).filter(Boolean)) as string[];
   }
-  if (topCoursesResult.error) {
-    console.error(topCoursesResult.error);
-    throw new Error('Failed to fetch top courses');
-  }
-  if (enrollmentsResult.error) {
-    console.error(enrollmentsResult.error);
-    throw new Error('Failed to fetch enrollments');
+
+  const isStudent = roleId === 3;
+
+  // ---- students in the viewer's school
+  let studentQuery = supabase.from('profile').select('id', { count: 'exact', head: true });
+  if (school) studentQuery = studentQuery.eq('school', school);
+  const { count: studentCount } = await studentQuery;
+  analytics.totalStudents = studentCount ?? 0;
+
+  // ---- courses
+  let topCourses: OrganisationAnalytics['topCourses'] = [];
+
+  if (isStudent) {
+    const ids = groupIds.length ? groupIds : ['00000000-0000-0000-0000-000000000000'];
+    const { data: myCourses } = await supabase
+      .from('course')
+      .select('id,title,status')
+      .in('group_id', ids)
+      .neq('status', 'DELETED');
+    topCourses = (((myCourses as any[]) || [])).map((c) => ({
+      id: c.id,
+      title: c.title,
+      enrollments: 0,
+      completion: 0
+    }));
+    analytics.numberOfCourses = topCourses.length;
+  } else {
+    const [statsResult, topCoursesResult] = await Promise.all([
+      supabase.from('dash_org_stats').select('*').eq('org_id', orgId),
+      supabase
+        .rpc('get_dash_org_top_courses', { org_id_arg: orgId })
+        .order('completion_percentage', { ascending: false })
+    ]);
+    analytics.numberOfCourses = (statsResult.data as any)?.[0]?.no_of_courses ?? 0;
+    topCourses = (((topCoursesResult.data as any[]) || [])).map((course) => ({
+      id: course.course_id,
+      title: course.course_title,
+      enrollments: course.total_students,
+      completion: course.completion_percentage
+    }));
   }
 
-  // Set analytics data
-  analytics.revenue = 0; // Hardcode until we implement payment
-  analytics.numberOfCourses = statsResult.data?.[0]?.no_of_courses;
-  analytics.totalStudents = statsResult.data?.[0]?.enrolled_students;
+  analytics.topCourses = topCourses;
 
-  analytics.topCourses = topCoursesResult.data.map((course) => ({
-    id: course.course_id,
-    title: course.course_title,
-    enrollments: course.total_students,
-    completion: course.completion_percentage
+  // ---- recent registrations (same school, newest first)
+  let regQuery = supabase
+    .from('profile')
+    .select('id,fullname,email,avatar_url,created_at')
+    .order('created_at', { ascending: false })
+    .limit(30);
+  if (school) regQuery = regQuery.eq('school', school);
+  const { data: regs } = await regQuery;
+
+  analytics.enrollments = (((regs as any[]) || [])).map((r) => ({
+    id: r.id,
+    avatarUrl: r.avatar_url,
+    name: r.fullname || r.email,
+    courseId: '',
+    course: '',
+    date: r.created_at
   }));
 
-  analytics.enrollments = (
-    await filterSameSchool(supabase, userId, enrollmentsResult.data || [])
-  ).map((enrollment) => ({
-    id: enrollment.profile_id,
-    avatarUrl: enrollment.avatar_url,
-    name: enrollment.fullname,
-    courseId: enrollment.course_id,
-    course: enrollment.course_title,
-    date: enrollment.enrolled_at
-  }));
-
+  analytics.revenue = 0;
   return analytics;
 }

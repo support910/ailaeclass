@@ -298,7 +298,9 @@
                   {$profile.fullname || $profile.username || $currentOrg.name || 'Organization'}
                 </p>
                 <p class="text-[11px] leading-tight text-gray-500 dark:text-neutral-400 whitespace-nowrap truncate">
-                  {roleLabel}{roleLabel ? ' · ' : ''}{$currentOrg.name || 'Organization'}
+                  {roleLabel}{roleLabel && $currentOrg.name && $currentOrg.name.toLowerCase() !== 'admin'
+                    ? ' · ' + $currentOrg.name
+                    : ''}
                 </p>
               </div>
             </div>

@@ -827,8 +827,8 @@
     "completion": "完成率",
     "create_first_course": "创建您的第一门课程",
     "create_first_course_description": "开始创建课程以跟踪课程进度",
-    "recent_enrollments": "最近注册",
-    "no_recent_enrollments": "本校暫時沒有新的報名",
+    "recent_enrollments": "最近註冊",
+    "no_recent_enrollments": "本校暫時沒有新註冊",
     "publish_first_course": "发布您的第一门课程",
     "publish_first_course_description": "要跟踪注册情况，请发布课程并邀请学生",
     "publish_course": "发布课程"
