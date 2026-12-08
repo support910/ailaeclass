@@ -1,6 +1,7 @@
 <script>
   import { navigating } from '$app/stores';
   import RouteProgress from '$lib/components/Navigation/RouteProgress.svelte';
+  import AnnouncementBar from '$lib/components/Announcement/AnnouncementBar.svelte';
   import FeatureGuide from '$lib/components/Guide/FeatureGuide.svelte';
   import LMSSideBar from '$lib/components/LMS/SideBar.svelte';
 
@@ -19,6 +20,7 @@
 </script>
 
 <RouteProgress />
+<AnnouncementBar />
 
 <div class="org-root w-full flex items-center justify-between">
   <LMSSideBar />
