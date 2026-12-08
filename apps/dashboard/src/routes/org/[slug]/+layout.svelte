@@ -1,7 +1,6 @@
 <script>
   import { page, navigating } from '$app/stores';
   import RouteProgress from '$lib/components/Navigation/RouteProgress.svelte';
-  import AnnouncementBar from '$lib/components/Announcement/AnnouncementBar.svelte';
   import AddOrgModal from '$lib/components/Org/AddOrgModal/AddOrgModal.svelte';
   import FeatureGuide from '$lib/components/Guide/FeatureGuide.svelte';
   import { isQuizPage } from '$lib/utils/functions/app';
@@ -37,7 +36,6 @@
 </script>
 
 <RouteProgress />
-<AnnouncementBar />
 
 {#if !isSingleOrgMode()}
   <AddOrgModal />

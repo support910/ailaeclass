@@ -36,6 +36,7 @@
 
   import '../app.postcss';
   import ChatbotWidget from '$lib/components/Chatbot/ChatbotWidget.svelte';
+  import AnnouncementBar from '$lib/components/Announcement/AnnouncementBar.svelte';
 
   export let data;
 
@@ -43,6 +44,16 @@
   let path = $page.url?.pathname?.replace('/', '');
   let queryParam = $page.url?.search;
   let carbonTheme: CarbonTheme = 'white';
+
+  // The announcement banner sits directly under the green top nav, and only on the
+  // organization dashboard home (/org/<slug>) — never on sub-pages or LMS pages.
+  // It used to be mounted in the org/LMS layouts, which are flex rows, so a
+  // w-full bar there collapsed into a narrow column on the far left.
+  $: announceOnHome =
+    !hideNavByRoute($page.url?.pathname) &&
+    (isOrgPage($page.url?.pathname || '') ||
+      isLMSPage($page.url?.pathname || '') ||
+      isCoursesPage(path));
 
   function handleResize() {
     isMobile.update(() => window.innerWidth <= 760);
@@ -151,6 +162,10 @@
       {/if}
 
       <PageLoadProgressBar textColorClass="text-neutral-700" />
+    {/if}
+
+    {#if announceOnHome}
+      <AnnouncementBar />
     {/if}
 
     <div class={path.includes('home') || !path ? '' : 'flex justify-between'}>
