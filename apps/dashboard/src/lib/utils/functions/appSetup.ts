@@ -310,7 +310,13 @@ export async function getProfile({
 
     await handleLocaleChange(profileData.locale);
 
-    const orgRes = await getOrganizations(profileData.id, isOrgSite, orgSiteName);
+    // A brand-new session can reach this point before the membership rows are readable,
+    // which used to drop the user on /signup until they refreshed. Retry briefly.
+    let orgRes = await getOrganizations(profileData.id, isOrgSite, orgSiteName);
+    for (let attempt = 0; attempt < 4 && !orgRes?.currentOrg?.id && !orgRes?.orgs?.length; attempt++) {
+      await new Promise((r) => setTimeout(r, 350));
+      orgRes = await getOrganizations(profileData.id, isOrgSite, orgSiteName);
+    }
 
     if (isSingleOrgMode() && !orgRes.currentOrg?.id && !orgRes.orgs?.length) {
       const siteName = getSingleOrgSiteName();
