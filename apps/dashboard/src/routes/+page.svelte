@@ -29,11 +29,34 @@
     // single lookup used to bounce the user to /signup (they had to refresh to get in).
     // Retry briefly before treating the account as having no organisation.
     let currentOrg = null;
-    for (let attempt = 0; attempt < 4; attempt++) {
+    for (let attempt = 0; attempt < 3; attempt++) {
       const orgRes = await getOrganizations(user.id, true, getSingleOrgSiteName() || undefined);
-      currentOrg = orgRes?.currentOrg || null;
+      currentOrg = orgRes?.currentOrg || orgRes?.orgs?.[0] || null;
       if (currentOrg?.id) break;
-      await new Promise((r) => setTimeout(r, 350));
+      await new Promise((r) => setTimeout(r, 300));
+    }
+
+    // Last resort: ask the server (service role) — the browser query above can still be
+    // running with an anon token in the first moments of a fresh session.
+    if (!currentOrg?.id) {
+      try {
+        const {
+          data: { session }
+        } = await getSupabase().auth.getSession();
+        if (session?.access_token) {
+          const r = await fetch('/api/me/orgs', {
+            headers: { Authorization: `Bearer ${session.access_token}` }
+          });
+          if (r.ok) {
+            const j = await r.json();
+            const list = j.orgs || [];
+            const wanted = getSingleOrgSiteName();
+            currentOrg = list.find((o) => !wanted || o.siteName === wanted) || list[0] || null;
+          }
+        }
+      } catch (_) {
+        /* fall through to /signup */
+      }
     }
 
     if (!currentOrg?.id) {

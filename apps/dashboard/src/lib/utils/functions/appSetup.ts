@@ -409,6 +409,34 @@ export async function getProfile({
         goto(`/org/${fallbackOrg.siteName}`);
       }
     } else {
+      // No membership found in the browser query (can happen with an anon token right
+      // after sign-in): ask the server, which reads with the service role.
+      try {
+        const {
+          data: { session }
+        } = await supabase.auth.getSession();
+        if (session?.access_token) {
+          const r = await fetch('/api/me/orgs', {
+            headers: { Authorization: `Bearer ${session.access_token}` }
+          });
+          if (r.ok) {
+            const j = await r.json();
+            const list = j.orgs || [];
+            const wanted = getSingleOrgSiteName?.();
+            const picked = list.find((o: any) => !wanted || o.siteName === wanted) || list[0];
+            if (picked?.id) {
+              currentOrg.set(picked as any);
+              if (shouldRedirectOnAuth(path)) {
+                goto(picked.role_id === ROLE.STUDENT ? '/lms' : `/org/${picked.siteName}`);
+              }
+              return;
+            }
+          }
+        }
+      } catch (_) {
+        /* fall through */
+      }
+
       // No membership found: try auto-join from signup metadata
       const targetRoute = await autoJoinOrgFromMetadata(authUser, profileData.id);
       if (targetRoute) {
