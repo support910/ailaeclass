@@ -49,8 +49,22 @@
   // organization dashboard home (/org/<slug>) — never on sub-pages or LMS pages.
   // It used to be mounted in the org/LMS layouts, which are flex rows, so a
   // w-full bar there collapsed into a narrow column on the far left.
+  // Show the bar wherever there is a green top nav (org pages, LMS, course pages) but not
+  // on auth / quiz / invite screens. It must NOT use hideNavByRoute(): that list contains
+  // LMS_HOME, which would hide the bar exactly where students land after login.
+  const BAR_HIDDEN = [
+    /^\/login/,
+    /^\/signup/,
+    /^\/forgot/,
+    /^\/reset/,
+    /^\/onboarding/,
+    /^\/teacher-pending/,
+    /^\/invite/,
+    /\/quiz\//
+  ];
+
   $: announceOnHome =
-    !hideNavByRoute($page.url?.pathname) &&
+    !BAR_HIDDEN.some((re) => re.test($page.url?.pathname || '')) &&
     (isOrgPage($page.url?.pathname || '') ||
       isLMSPage($page.url?.pathname || '') ||
       isCoursesPage(path));
