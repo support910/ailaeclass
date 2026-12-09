@@ -25,8 +25,16 @@
       return;
     }
 
-    const orgRes = await getOrganizations(user.id, true, getSingleOrgSiteName() || undefined);
-    const currentOrg = orgRes.currentOrg;
+    // Right after a password sign-in the membership rows can still be settling, so a
+    // single lookup used to bounce the user to /signup (they had to refresh to get in).
+    // Retry briefly before treating the account as having no organisation.
+    let currentOrg = null;
+    for (let attempt = 0; attempt < 4; attempt++) {
+      const orgRes = await getOrganizations(user.id, true, getSingleOrgSiteName() || undefined);
+      currentOrg = orgRes?.currentOrg || null;
+      if (currentOrg?.id) break;
+      await new Promise((r) => setTimeout(r, 350));
+    }
 
     if (!currentOrg?.id) {
       goto('/signup');

@@ -51,7 +51,9 @@
       const list: Bar[] = (j.announcements || []).filter(
         (a: Bar) => !a.expires_at || new Date(a.expires_at).getTime() > now
       );
-      bar = list.find((a) => a.is_pinned) || null;
+      // Prefer a pinned notice, otherwise fall back to the newest one: an admin who
+      // posts without ticking "pinned" still expects the bar to appear.
+      bar = list.find((a) => a.is_pinned) || list[0] || null;
       dismissed = bar ? localStorage.getItem(`ailae_bar_${bar.id}`) === '1' : false;
     } catch (_) {
       /* a missing announcement table must never break the layout */
